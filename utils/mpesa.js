@@ -50,10 +50,21 @@ async function initiateSTKPush({ phone, amount, accountReference, transactionDes
       BusinessShortCode: process.env.MPESA_SHORTCODE,
       Password: password,
       Timestamp: timestamp,
-      TransactionType: 'CustomerPayBillOnline',
+      // Till (Buy Goods) requires this transaction type, NOT
+      // CustomerPayBillOnline - that's the one thing that genuinely
+      // differs in this call between a Paybill and a Till. Everything
+      // else (PartyA, PartyB, PhoneNumber, the password encoding) stays
+      // exactly the same either way.
+      TransactionType: 'CustomerBuyGoodsOnline',
       Amount: Math.round(amount),
       PartyA: formatPhoneForMpesa(phone),
-      PartyB: process.env.MPESA_SHORTCODE,
+      // Safaricom's own guidance: authentication (BusinessShortCode,
+      // Password) stays on the HO/Paybill shortcode that's actually
+      // live on Daraja - only PartyB (where the money lands) points at
+      // the Till number. Falls back to MPESA_SHORTCODE if no separate
+      // till number is set, so a plain Paybill-only setup with no till
+      // involved keeps working exactly as before.
+      PartyB: process.env.MPESA_TILL_NUMBER || process.env.MPESA_SHORTCODE,
       PhoneNumber: formatPhoneForMpesa(phone),
       CallBackURL: callbackUrl,
       AccountReference: accountReference,

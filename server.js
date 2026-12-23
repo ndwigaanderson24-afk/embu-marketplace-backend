@@ -28,6 +28,7 @@ const { requestRoutes, adminRequestRoutes } = require('./routes/productRequestRo
 const sellerRoutes = require('./routes/sellerRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const wholesaleQuoteRoutes = require('./routes/wholesaleQuoteRoutes');
+const statusRoutes = require('./routes/statusRoutes');
 
 const app = express();
 
@@ -90,6 +91,7 @@ app.use('/api/admin/requests', adminRequestRoutes);
 app.use('/api/sellers', sellerRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/wholesale-quotes', wholesaleQuoteRoutes);
+app.use('/api/status', statusRoutes);
 
 // 404
 app.use((req, res) => res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` }));
@@ -112,7 +114,8 @@ const httpServer = http.createServer(app);
 
 (async () => {
   await pool.testConnection();
-
+    await require('./models/status').ensureTable();
+    
   httpServer.listen(PORT, () => {
     console.log(`🚀 Embu Marketplace API running on http://localhost:${PORT}`);
     console.log(`   Health check: http://localhost:${PORT}/api/health`);

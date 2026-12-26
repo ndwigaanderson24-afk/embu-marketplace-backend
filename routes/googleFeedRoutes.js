@@ -8,6 +8,18 @@ const pool = require('../db');
 
 const router = express.Router();
 const SITE = 'https://kenlynk.com';
+const API = process.env.PUBLIC_API_URL || 'https://embu-marketplace-backend.onrender.com';
+
+const isHttp = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
+const isData = (u) => typeof u === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(u);
+const imgUrl = (id, n) => `${API}/api/google-feed/image/${encodeURIComponent(id)}/${n}.jpg`;
+
+// Turn a stored photo (web link OR base64 text) into a link Google can open.
+function photoLink(value, id, n) {
+  if (isHttp(value)) return value;
+  if (isData(value)) return imgUrl(id, n);
+  return null;
+}
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
@@ -36,13 +48,13 @@ router.get('/', async (req, res) => {
       if (p.approved === 0 || p.is_approved === 0) { skip('not approved'); continue; }
 
       const price = Number(p.price);
-      let image = p.image && /^https?:\/\//i.test(p.image) ? p.image : null;
-      if (!image) {
-        try {
-          const first = (p.images_json ? JSON.parse(p.images_json) : []).find((u) => /^https?:\/\//i.test(u));
-          if (first) image = first;
-        } catch (e) { /* ignore */ }
-      }
+      let imgs = [];
+      try { imgs = p.images_json ? JSON.parse(p.images_json) : []; } catch (e) { imgs = []; }
+      if (!Array.isArray(imgs)) imgs = [];
+      // index 0 = main image field, 1.. = entries of images_json
+      const all = [p.image].concat(imgs);
+      const links = all.map((v, i) => photoLink(v, p.id, i)).filter(Boolean);
+      const image = links[0] || null;
       if (!p.name) { skip('no name'); continue; }
       if (!(price > 0)) { skip('price is 0 or missing (price=' + p.price + ')'); continue; }
       if (!image) {
@@ -61,11 +73,7 @@ router.get('/', async (req, res) => {
         extra = `<g:price>${price.toFixed(2)} KES</g:price>`;
       }
       let more = '';
-      try {
-        const imgs = p.images_json ? JSON.parse(p.images_json) : [];
-        imgs.filter((u) => /^https?:\/\//i.test(u) && u !== image).slice(0, 5)
-          .forEach((u) => { more += `<g:additional_image_link>${esc(u)}</g:additional_image_link>`; });
-      } catch (e) { /* ignore bad json */ }
+      links.slice(1, 6).filter((u) => u !== image).forEach((u) => { more += `<g:additional_image_link>${esc(u)}</g:additional_image_link>`; });
 
       items.push(
         '<item>' +
@@ -97,6 +105,28 @@ router.get('/', async (req, res) => {
   } catch (err) {
     console.error('google-feed error:', err.message);
     res.status(500).send('Feed unavailable');
+  }
+});
+
+// Serves a photo that is stored as base64 text in the database as a real image.
+//   GET /api/google-feed/image/:id/:n.jpg   (n = 0 main image, 1.. = extra images)
+router.get('/image/:id/:n.jpg', async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT image, images_json FROM products WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) return res.status(404).end();
+    const p = rows[0];
+    let imgs = [];
+    try { imgs = p.images_json ? JSON.parse(p.images_json) : []; } catch (e) { imgs = []; }
+    const value = [p.image].concat(Array.isArray(imgs) ? imgs : [])[Number(req.params.n)];
+    const m = typeof value === 'string' && value.match(/^data:(image\/[a-z+.-]+);base64,(.*)$/is);
+    if (!m) return res.status(404).end();
+    const buf = Buffer.from(m[2], 'base64');
+    res.set('Content-Type', m[1]);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(buf);
+  } catch (err) {
+    console.error('google-feed image error:', err.message);
+    res.status(500).end();
   }
 });
 

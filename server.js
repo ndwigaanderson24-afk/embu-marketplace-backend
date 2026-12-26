@@ -92,7 +92,9 @@ app.use('/api/sellers', sellerRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/wholesale-quotes', wholesaleQuoteRoutes);
 app.use('/api/status', statusRoutes);
-app.use('/api/admin-backup', require('./routes/adminBackupRoutes'));
+app.use('/api/admin-backup', require('./routes/adminBackupRoutes'));                                      
+app.use('/api/google-feed', require('./routes/googleFeedRoutes'));
+
 
 // 404
 app.use((req, res) => res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` }));

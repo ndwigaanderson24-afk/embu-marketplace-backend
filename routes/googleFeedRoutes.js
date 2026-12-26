@@ -45,7 +45,11 @@ router.get('/', async (req, res) => {
       }
       if (!p.name) { skip('no name'); continue; }
       if (!(price > 0)) { skip('price is 0 or missing (price=' + p.price + ')'); continue; }
-      if (!image) { skip('no usable photo'); continue; }
+      if (!image) {
+        const peek = (v) => (v == null ? 'null' : typeof v + ':' + String(v).slice(0, 70));
+        skip('no usable photo | image=' + peek(p.image) + ' | images_json=' + peek(p.images_json));
+        continue;
+      }
 
       const desc = plain(p.description) || p.name;
       const stock = Number(p.stock);

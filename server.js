@@ -94,6 +94,7 @@ app.use('/api/wholesale-quotes', wholesaleQuoteRoutes);
 app.use('/api/status', statusRoutes);
 app.use('/api/admin-backup', require('./routes/adminBackupRoutes'));                                      
 app.use('/api/google-feed', require('./routes/googleFeedRoutes'));
+app.use('/api/instagram-posts', require('./routes/instagramRoutes'));
 
 
 // 404

@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
   try {
     await ensureTable();
     const [rows] = await pool.query('SELECT id, url FROM instagram_posts ORDER BY id DESC LIMIT 12');
-    res.set('Cache-Control', 'public, max-age=120');
+    res.set('Cache-Control', 'public, max-age=0, no-store');
     res.json({ posts: rows });
   } catch (e) {
     console.error('instagram list', e.message);
